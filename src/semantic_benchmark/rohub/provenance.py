@@ -65,7 +65,7 @@ def extract_software_metadata(provenance_folderpath: str) -> tuple[str, str]:
 
 
 def build_benchmarks_query() -> str:
-    """Build a query for versioned benchmark research objects."""
+    """Build a query for research objects explicitly typed as benchmarks."""
     return (
         f"PREFIX schema: <{SCHEMA}>\n"
         f"PREFIX m4i: <{M4I}>\n"
@@ -74,11 +74,12 @@ def build_benchmarks_query() -> str:
 
     SELECT DISTINCT ?benchmark_url ?benchmark_title ?description ?research_problem_uri ?version ?repo
     WHERE {
-        ?benchmark_url dcterms:title ?benchmark_title .
-        ?benchmark_url m4i:investigates ?research_problem_uri .
-        ?benchmark_url schema:version ?version .
-        ?benchmark_url schema:codeRepository ?repo .
+        ?benchmark_url a m4i:Benchmark .
+        OPTIONAL { ?benchmark_url dcterms:title ?benchmark_title . }
         OPTIONAL { ?benchmark_url dcterms:description ?description . }
+        OPTIONAL { ?benchmark_url m4i:investigates ?research_problem_uri . }
+        OPTIONAL { ?benchmark_url schema:version ?version . }
+        OPTIONAL { ?benchmark_url schema:codeRepository ?repo . }
     }
     """
     )
