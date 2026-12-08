@@ -1,6 +1,6 @@
 """Check discovery of runs linked to versioned RoHub benchmark objects."""
 
-from rdflib import Graph, Literal, URIRef
+from rdflib import Graph, Literal, RDF, URIRef
 
 from semantic_benchmark.rohub.provenance import build_benchmarks_query, build_published_runs_query
 
@@ -42,6 +42,7 @@ def test_benchmarks_are_discovered_without_published_runs() -> None:
     graph = Graph()
     benchmark = URIRef("https://w3id.org/ro-id/benchmark-without-runs")
     repository = URIRef("https://github.com/Simulation-Benchmarks/example")
+    graph.add((benchmark, RDF.type, URIRef("http://w3id.org/nfdi4ing/metadata4ing#Benchmark")))
     graph.add((benchmark, URIRef("http://purl.org/dc/terms/title"), Literal("example (version 1.1.0)")))
     graph.add((benchmark, URIRef("http://purl.org/dc/terms/description"), Literal("Benchmark description")))
     graph.add((benchmark, URIRef("http://w3id.org/nfdi4ing/metadata4ing#investigates"), URIRef("https://example.org/problem")))
@@ -54,3 +55,19 @@ def test_benchmarks_are_discovered_without_published_runs() -> None:
     assert str(rows[0].repo) == str(repository)
     assert str(rows[0].description) == "Benchmark description"
     assert not list(graph.query(build_published_runs_query()))
+
+
+def test_benchmark_listing_uses_type_even_without_display_metadata() -> None:
+    graph = Graph()
+    typed = URIRef("https://w3id.org/ro-id/typed-benchmark")
+    untyped = URIRef("https://w3id.org/ro-id/untyped-benchmark")
+    graph.add((typed, RDF.type, URIRef("http://w3id.org/nfdi4ing/metadata4ing#Benchmark")))
+    graph.add((untyped, URIRef("http://purl.org/dc/terms/title"), Literal("Untyped")))
+    graph.add((untyped, URIRef("https://schema.org/version"), Literal("1.0")))
+
+    rows = list(graph.query(build_benchmarks_query()))
+
+    assert len(rows) == 1
+    assert str(rows[0].benchmark_url) == str(typed)
+    assert rows[0].benchmark_title is None
+    assert rows[0].version is None
