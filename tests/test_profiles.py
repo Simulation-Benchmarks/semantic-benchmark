@@ -235,3 +235,52 @@ def test_cli_requires_profile_and_rejects_individual_metadata(tmp_path: Path) ->
         parse_args(command + ["--profile", str(profile_file(tmp_path)), "--branch-name", "main"])
     args = parse_args(command + ["--profile", str(profile_file(tmp_path))])
     assert args.profile == profile_file(tmp_path)
+
+
+def _platform_file(path: Path, scope: str) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({
+        "@context": ["https://w3id.org/ro/crate/1.1/context",
+                     {"platformMetadata": {"@id": "https://example.org/platformMetadata", "@type": "@json"}}],
+        "@graph": [{"@id": "./", "@type": "Dataset", "platformMetadata": {"scope": scope}}],
+    }))
+    return path
+
+
+def test_profile_metadata_files_relative_to_profile(tmp_path: Path) -> None:
+    profiles = tmp_path / "provenance" / "profiles"
+    profiles.mkdir(parents=True)
+    _platform_file(tmp_path / "dumux" / "rc_dumux_metadata.jsonld", "implementation")
+    profile = profile_file(profiles)
+    profile.write_text(profile.read_text() + "metadata-files:\n  - ../../dumux/rc_dumux_metadata.jsonld\n")
+    loaded = load_main_profile(profile)
+    assert loaded.metadata_files == ((tmp_path / "dumux" / "rc_dumux_metadata.jsonld").resolve(),)
+
+    profile.write_text(profile.read_text() + "  - ../../missing.jsonld\n")
+    with pytest.raises(ValueError, match="missing.jsonld"):
+        load_main_profile(profile)
+
+
+def test_profile_without_metadata_files(tmp_path: Path) -> None:
+    assert load_main_profile(profile_file(tmp_path)).metadata_files == ()
+
+
+def test_metadata_files_are_copied_into_the_crate(tmp_path: Path) -> None:
+    from semantic_benchmark.rocrate.create import _add_metadata_files
+
+    software = _platform_file(tmp_path / "dumux" / "rc_dumux_metadata.jsonld", "implementation")
+    general = _platform_file(tmp_path / "benchmark" / "rc_metadata.jsonld", "benchmark")
+    crate = ROCrate(version="1.1")
+    _add_software_node(crate, "https://example.org/dumux", "DuMux", "3.9")
+    _add_metadata_files(crate, (software, general), "https://example.org/dumux")
+    out = tmp_path / "crate.zip"
+    crate.write_zip(out)
+
+    with ZipFile(out) as archive:
+        assert {"metadata/rc_dumux_metadata.jsonld", "metadata/rc_metadata.jsonld"} <= set(archive.namelist())
+        graph = json.loads(archive.read("ro-crate-metadata.json"))["@graph"]
+    nodes = {node["@id"]: node for node in graph}
+    assert nodes["metadata/rc_dumux_metadata.jsonld"]["about"] == {"@id": "https://example.org/dumux"}
+    assert "about" not in nodes["metadata/rc_metadata.jsonld"]
+    assert nodes["metadata/rc_metadata.jsonld"]["encodingFormat"] == "application/ld+json"
+    assert {"@id": "metadata/rc_metadata.jsonld"} in nodes["./"]["hasPart"]

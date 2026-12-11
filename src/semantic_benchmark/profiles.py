@@ -43,7 +43,21 @@ def load_main_profile(profile_file: str | Path) -> MainProfile:
         **values,
         authors=tuple(_profile_person(person, path, f"authors[{index}]") for index, person in enumerate(authors)),
         creator=creator,
+        metadata_files=_metadata_files(profile.get("metadata-files"), path),
     )
+
+
+def _metadata_files(value: object, path: Path) -> tuple[Path, ...]:
+    """Optional ``metadata-files``: paths relative to the profile file."""
+    if value is None:
+        return ()
+    if not isinstance(value, list) or any(not isinstance(item, str) or not item.strip() for item in value):
+        raise ValueError(f"metadata-files must be a list of file paths in {path}")
+    files = tuple((path.parent / item).resolve() for item in value)
+    missing = [str(item) for item, file in zip(value, files) if not file.is_file()]
+    if missing:
+        raise ValueError(f"metadata-files not found (paths are relative to {path}): {', '.join(missing)}")
+    return files
 
 
 def build_subcrate_args(profile_file: str | Path) -> list[str]:

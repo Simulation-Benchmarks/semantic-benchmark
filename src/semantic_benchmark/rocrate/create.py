@@ -737,6 +737,53 @@ def _add_profile_creative_works(crate: ROCrate) -> None:
         crate.add_jsonld(creative_work)
 
 
+def _add_metadata_files(
+    crate: ROCrate, files: tuple[Path, ...] | list[Path], software_id: str
+) -> None:
+    """Copy the profile's metadata files into ``metadata/`` of the crate.
+
+    A file whose ``platformMetadata`` has ``scope: "implementation"`` is
+    marked as being ``about`` the software node; the others are about the
+    benchmark run as a whole.
+    """
+    for source in files:
+        source = Path(source)
+        properties: dict[str, Any] = {
+            "name": source.name,
+            "encodingFormat": "application/ld+json",
+            "description": "Metadata for the model validation platform",
+        }
+        try:
+            document = json.loads(source.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise ValueError(f"metadata file is not JSON: {source}") from exc
+        if _platform_scope(document) == "implementation":
+            properties["about"] = {"@id": software_id}
+        crate.add_file(
+            source=str(source),
+            dest_path=f"metadata/{source.name}",
+            properties=properties,
+        )
+
+
+def _platform_scope(document: Any) -> str | None:
+    """Return ``platformMetadata.scope`` of a dataset JSON-LD file, if any."""
+    nodes = document.get("@graph", []) if isinstance(document, dict) else []
+    for node in nodes:
+        if isinstance(node, dict) and node.get("@id") == "./":
+            for key, block in node.items():
+                if key.endswith("platformMetadata"):
+                    if isinstance(block, dict) and "@value" in block:
+                        block = block["@value"]
+                    if isinstance(block, str):
+                        try:
+                            block = json.loads(block)
+                        except ValueError:
+                            return None
+                    return block.get("scope") if isinstance(block, dict) else None
+    return None
+
+
 def _add_software_node(
     crate: ROCrate,
     software_id: str,
@@ -984,6 +1031,7 @@ def create_main_ro(
             crate_description=metadata.crate_description,
         )
         _add_software_node(crate, software_id, software_name, software_version)
+        _add_metadata_files(crate, getattr(metadata, "metadata_files", ()), software_id)
         tool_parameters = list(benchmark_object.tool_parameters)
         if tool_parameters_file is not None:
             from semantic_benchmark.rocrate.tool_parameters import extract_tool_parameters

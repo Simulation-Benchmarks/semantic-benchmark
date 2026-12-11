@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Optional, Union
 
 
@@ -109,6 +110,9 @@ class MainProfile:
     crate_description: str
     authors: tuple[ProfilePerson, ...]
     creator: ProfilePerson
+    # JSON-LD files describing the benchmark and the software for the
+    # validation platform (e.g. written by benchmantic); copied into the crate
+    metadata_files: tuple[Path, ...] = ()
 
 
 @dataclass

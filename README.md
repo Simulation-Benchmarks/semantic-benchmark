@@ -85,7 +85,16 @@ authors:
 creator:
   name: "Example Creator"
   orcid: "https://orcid.org/0000-0000-0000-0001"
+metadata-files:  # optional
+  - ../../benchmark/1.0.0/example_metadata.jsonld
+  - ../../solver/example_solver_metadata.jsonld
 ```
+
+`metadata-files` (optional) lists JSON-LD files with further metadata for the
+model validation platform, such as the ones benchmantic writes; paths are
+relative to the profile file. Each is copied into `metadata/` of the main
+crate; a file whose `platformMetadata` has `scope: "implementation"` is marked
+as `about` the software.
 
 `authors` must contain at least one person. The generated crate links configurations, metric values, workflows, software, and run crates, then validates against `workflow-run-crate-0.5`. A runner may attach tool-specific software inputs with `semantic_benchmark.rocrate.create.add_tool_parameter(benchmark, name, additional_type, default_value, description=None)` before creating the crate.
 
