@@ -284,3 +284,22 @@ def test_metadata_files_are_copied_into_the_crate(tmp_path: Path) -> None:
     assert "about" not in nodes["metadata/rc_metadata.jsonld"]
     assert nodes["metadata/rc_metadata.jsonld"]["encodingFormat"] == "application/ld+json"
     assert {"@id": "metadata/rc_metadata.jsonld"} in nodes["./"]["hasPart"]
+
+
+def test_a_geometry_picture_is_copied_as_it_is(tmp_path: Path) -> None:
+    from semantic_benchmark.rocrate.create import _add_metadata_files
+
+    general = _platform_file(tmp_path / "benchmark" / "rc_metadata.jsonld", "benchmark")
+    picture = tmp_path / "benchmark" / "rc_geometry.svg"
+    picture.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
+    crate = ROCrate(version="1.1")
+    _add_software_node(crate, "https://example.org/dumux", "DuMux", "3.9")
+    _add_metadata_files(crate, (general, picture), "https://example.org/dumux")
+    out = tmp_path / "crate.zip"
+    crate.write_zip(out)
+
+    with ZipFile(out) as archive:
+        assert archive.read("metadata/rc_geometry.svg").startswith(b"<svg")
+        graph = json.loads(archive.read("ro-crate-metadata.json"))["@graph"]
+    nodes = {node["@id"]: node for node in graph}
+    assert nodes["metadata/rc_geometry.svg"]["encodingFormat"] == "image/svg+xml"

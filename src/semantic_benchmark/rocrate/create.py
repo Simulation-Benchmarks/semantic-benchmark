@@ -737,6 +737,16 @@ def _add_profile_creative_works(crate: ROCrate) -> None:
         crate.add_jsonld(creative_work)
 
 
+_PICTURE_TYPES = {
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+}
+
+
 def _add_metadata_files(
     crate: ROCrate, files: tuple[Path, ...] | list[Path], software_id: str
 ) -> None:
@@ -744,10 +754,23 @@ def _add_metadata_files(
 
     A file whose ``platformMetadata`` has ``scope: "implementation"`` is
     marked as being ``about`` the software node; the others are about the
-    benchmark run as a whole.
+    benchmark run as a whole. A picture (the benchmark's geometry, named by
+    ``geometry_figure`` in the metadata) is copied as it is.
     """
     for source in files:
         source = Path(source)
+        picture = _PICTURE_TYPES.get(source.suffix.lower())
+        if picture:
+            crate.add_file(
+                source=str(source),
+                dest_path=f"metadata/{source.name}",
+                properties={
+                    "name": source.name,
+                    "encodingFormat": picture,
+                    "description": "Geometry picture for the model validation platform",
+                },
+            )
+            continue
         properties: dict[str, Any] = {
             "name": source.name,
             "encodingFormat": "application/ld+json",
